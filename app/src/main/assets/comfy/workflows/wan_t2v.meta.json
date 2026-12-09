@@ -1,0 +1,90 @@
+{
+  "id": "wan_t2v",
+  "name": "Wan 2.1 Text-to-Video",
+  "kind": "video",
+  "description": "Wan 2.1 ile kısa metinden videoya üretim. Çıktı VHS_VideoCombine ile MP4 hedefler.",
+  "tokens": [
+    {
+      "token": "POSITIVE",
+      "type": "string",
+      "default": "cinematic scene, smooth camera movement, highly detailed",
+      "description": "Pozitif istem."
+    },
+    {
+      "token": "NEGATIVE",
+      "type": "string",
+      "default": "low quality, worst quality, watermark, text, deformed",
+      "description": "Negatif istem."
+    },
+    {
+      "token": "SEED",
+      "type": "int",
+      "default": 878361741413693,
+      "description": "Tohum değeri."
+    },
+    {
+      "token": "WIDTH",
+      "type": "int",
+      "default": 832,
+      "description": "Video genişliği (16'nın katı)."
+    },
+    {
+      "token": "HEIGHT",
+      "type": "int",
+      "default": 480,
+      "description": "Video yüksekliği (16'nın katı)."
+    },
+    {
+      "token": "LENGTH",
+      "type": "int",
+      "default": 33,
+      "description": "Kare sayısı (4n+1 önerilir)."
+    },
+    {
+      "token": "STEPS",
+      "type": "int",
+      "default": 20,
+      "description": "Örnekleme adımı."
+    },
+    {
+      "token": "CFG",
+      "type": "number",
+      "default": 6.0,
+      "description": "CFG ölçeği."
+    },
+    {
+      "token": "FPS",
+      "type": "int",
+      "default": 16,
+      "description": "Çıktı FPS değeri."
+    },
+    {
+      "token": "UNET",
+      "type": "string",
+      "default": "wan2.1_t2v_1.3B_fp16.safetensors",
+      "description": "ComfyUI/models/diffusion_models altındaki UNET dosyası."
+    },
+    {
+      "token": "CLIP",
+      "type": "string",
+      "default": "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+      "description": "ComfyUI/models/text_encoders altındaki metin kodlayıcı dosyası."
+    },
+    {
+      "token": "VAE",
+      "type": "string",
+      "default": "wan_2.1_vae.safetensors",
+      "description": "ComfyUI/models/vae altındaki VAE dosyası."
+    }
+  ],
+  "hardware_note": "1.3B model için genelde en az 12-16 GB VRAM gerekir. 33 kare/16 FPS kısa klipte bile süre donanıma göre dakikaları bulabilir.",
+  "model_paths": [
+    "ComfyUI/models/diffusion_models/{{UNET}}",
+    "ComfyUI/models/text_encoders/{{CLIP}}",
+    "ComfyUI/models/vae/{{VAE}}"
+  ],
+  "notes": [
+    "Bu şablon EmptyHunyuanLatentVideo + KSampler + VAEDecode + VHS_VideoCombine kullanır.",
+    "VHS_VideoCombine (VideoHelperSuite) yoksa SaveWEBM ile çıktı alıp ffmpeg ile MP4'e çevrilebilir."
+  ]
+}

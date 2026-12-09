@@ -1,0 +1,62 @@
+{
+  "id": "sdxl_txt2img",
+  "name": "SDXL Text-to-Image",
+  "kind": "image",
+  "description": "SDXL tabanlı metinden görsele iş akışı. Varsayılan olarak 1024x1024 üretim yapar.",
+  "tokens": [
+    {
+      "token": "POSITIVE",
+      "type": "string",
+      "default": "cinematic portrait, highly detailed, dramatic light",
+      "description": "Pozitif istem (ana tarif)."
+    },
+    {
+      "token": "NEGATIVE",
+      "type": "string",
+      "default": "low quality, worst quality, watermark, text, deformed",
+      "description": "Negatif istem (istenmeyen özellikler)."
+    },
+    {
+      "token": "SEED",
+      "type": "int",
+      "default": 123456789,
+      "description": "Tohum değeri. Aynı seed benzer sonuç üretir."
+    },
+    {
+      "token": "WIDTH",
+      "type": "int",
+      "default": 1024,
+      "description": "Görsel genişliği (16'nın katı önerilir)."
+    },
+    {
+      "token": "HEIGHT",
+      "type": "int",
+      "default": 1024,
+      "description": "Görsel yüksekliği (16'nın katı önerilir)."
+    },
+    {
+      "token": "STEPS",
+      "type": "int",
+      "default": 28,
+      "description": "Örnekleme adım sayısı."
+    },
+    {
+      "token": "CFG",
+      "type": "number",
+      "default": 6.5,
+      "description": "CFG ölçeği (istem uyumu)."
+    },
+    {
+      "token": "CHECKPOINT",
+      "type": "string",
+      "default": "sd_xl_base_1.0.safetensors",
+      "description": "ComfyUI/models/checkpoints altındaki checkpoint dosyası."
+    }
+  ],
+  "recommended_checkpoint": "sd_xl_base_1.0.safetensors",
+  "lora_note": "LoRA kullanacaksanız workflow'a ek LoRA node'ları yerleştirip model/lora dosyalarını ComfyUI/models/loras altına koyun.",
+  "notes": [
+    "Bu şablon ComfyUI API formatındadır (node_id -> class_type + inputs).",
+    "Sayısal token'lar uygulama tarafında sayı tipine dönüştürülerek gönderilir."
+  ]
+}

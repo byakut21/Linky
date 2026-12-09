@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Yerel ağdaki LM Studio / Ollama / A1111 / ComfyUI sunucuları genelde http:// kullanır.
+  Android 9+ varsayılan olarak şifresiz (cleartext) trafiği engeller; bu yüzden izin veriyoruz.
+  Uzak bir sunucu kullanıyorsanız HTTPS tercih edin.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
