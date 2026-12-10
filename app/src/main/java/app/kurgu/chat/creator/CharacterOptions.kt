@@ -102,7 +102,7 @@ enum class Personality(override val label: String, override val prompt: String) 
     ADVENTUROUS("Maceracı", "adventurous, energetic, spontaneous, fun-loving")
 }
 
-enum class Relationship(override val label: String) {
+enum class Relationship(val label: String) {
     GIRLFRIEND("Sevgili"),
     NEW_MATCH("Yeni tanışılan biri"),
     NEIGHBOR("Komşu"),
