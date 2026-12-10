@@ -31,3 +31,12 @@
 - Yaş kapısı: tek tık yerine doğum yılı + onay kutusu; 18 altı reddediliyor (öz-beyan, kişisel kullanım için).
 - Sistem istemine kesin kural: tüm karakterler 18+; reşit olmayanlarla cinsel içerik reddedilir.
 - `SafetyGuard`: reşit olmayanı işaret eden kartlar içe aktarılmıyor; bu tür görsel/video istemleri engelleniyor; negatif isteme her zaman koruyucu terimler ekleniyor.
+
+# v0.3 – Karakter oluşturucu
+- Kart dosyası gerekmeden karakter oluşturma ekranı: 6 hazır karakter, rastgele üretim ve seçimle oluşturma
+  (stil: realistik / yarı realistik / anime / realistik anime; saç rengi ve modeli, göz, ten, vücut tipi, göğüs, kalça, kıyafet, kişilik, ilişki, ek detay).
+- Yaş kaydırıcısı 18–60 arası; 18 altı seçilemez. Görsel istemine her zaman "adult, N years old, mature" eklenir.
+- Açıklama, senaryo ve ilk mesajı isteğe bağlı olarak LLM yazar; LLM yoksa veya çıktı güvenlik kontrolünden geçmezse hazır şablon kullanılır.
+- Portre, uygulamanın görsel altyapısıyla (A1111/ComfyUI) üretilir ve kart listesinde gösterilir; "Portre üret / yenile" düğmesi.
+- Sohbette üretilen görsel/videolara karakterin görünüm tarifi otomatik eklenir (görseller karaktere benzer).
+- Veritabanı v2: karakterlere `avatarPath` ve `appearancePrompt` alanları (mevcut veriler korunarak geçiş).

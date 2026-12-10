@@ -2,6 +2,7 @@ package app.kurgu.chat.ui.screens
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.kurgu.chat.creator.CharacterFactory
 import app.kurgu.chat.data.CharacterEntity
 import app.kurgu.chat.repo.CardRepository
 import app.kurgu.chat.repo.ChatRepository
@@ -13,12 +14,15 @@ import kotlinx.coroutines.launch
 
 data class CardListState(
     val cards: List<CharacterEntity> = emptyList(),
-    val message: String? = null
+    val message: String? = null,
+    /** Portresi üretilmekte olan karakter kimliği. */
+    val portraitBusyId: Long? = null
 )
 
 class CardListViewModel(
     private val cardRepository: CardRepository,
-    private val chatRepository: ChatRepository
+    private val chatRepository: ChatRepository,
+    private val characterFactory: CharacterFactory
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(CardListState())
@@ -44,6 +48,17 @@ class CardListViewModel(
         viewModelScope.launch {
             runCatching { cardRepository.deleteCharacter(id) }
                 .onFailure { e -> _state.update { it.copy(message = e.message ?: "Silinemedi") } }
+        }
+    }
+
+    fun generatePortrait(id: Long) {
+        if (state.value.portraitBusyId != null) return
+        _state.update { it.copy(portraitBusyId = id) }
+        viewModelScope.launch {
+            runCatching { characterFactory.generatePortrait(id, spec = null) { } }
+                .onSuccess { _state.update { it.copy(message = "Portre üretildi") } }
+                .onFailure { e -> _state.update { it.copy(message = "Portre üretilemedi: ${e.message ?: "bilinmeyen hata"}") } }
+            _state.update { it.copy(portraitBusyId = null) }
         }
     }
 

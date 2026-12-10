@@ -1,5 +1,6 @@
 package app.kurgu.chat.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -15,7 +16,11 @@ data class CharacterEntity(
     val firstMes: String,
     val mesExample: String,
     val tagsJson: String,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    /** Üretilen portrenin yerel dosya yolu (yoksa boş). */
+    @ColumnInfo(defaultValue = "") val avatarPath: String = "",
+    /** Görsel üretiminde kullanılan İngilizce görünüm tarifi (yoksa boş). */
+    @ColumnInfo(defaultValue = "") val appearancePrompt: String = ""
 )
 
 @Entity(

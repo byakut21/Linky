@@ -188,7 +188,8 @@ class ChatRepository(
         SafetyGuard.checkImagePrompt(prompt)?.let { throw IllegalArgumentException(it) }
         val config = settingsRepository.loadProviderConfig()
         val negative = SafetyGuard.withSafetyNegative(negativePrompt.ifBlank { config.defaultNegativePrompt })
-        val localPath = generationClient.generateImage(config, prompt, negative, mediaStorage, onStatus)
+        val fullPrompt = withCharacterAppearance(chatId, prompt)
+        val localPath = generationClient.generateImage(config, fullPrompt, negative, mediaStorage, onStatus)
         val mime = when (localPath.substringAfterLast('.', "png").lowercase()) {
             "jpg", "jpeg" -> "image/jpeg"
             "webp" -> "image/webp"
@@ -207,10 +208,18 @@ class ChatRepository(
         SafetyGuard.checkImagePrompt(prompt)?.let { throw IllegalArgumentException(it) }
         val config = settingsRepository.loadProviderConfig()
         val negative = SafetyGuard.withSafetyNegative(negativePrompt.ifBlank { config.defaultNegativePrompt })
-        val localPath = generationClient.generateVideoWithComfy(config, prompt, negative, mediaStorage, onStatus)
+        val fullPrompt = withCharacterAppearance(chatId, prompt)
+        val localPath = generationClient.generateVideoWithComfy(config, fullPrompt, negative, mediaStorage, onStatus)
         val mime = if (localPath.lowercase().endsWith(".webm")) "video/webm" else "video/mp4"
         insertMediaMessage(chatId, "Video üretildi: $prompt", Attachment(AttachmentType.VIDEO, localPath, mime))
         return localPath
+    }
+
+    /** Sohbetin karakterinin görünüm tarifi varsa isteme ekler; böylece görseller karaktere benzer. */
+    private suspend fun withCharacterAppearance(chatId: Long, prompt: String): String {
+        val chat = chatDao.getById(chatId) ?: return prompt
+        val appearance = characterDao.getById(chat.characterId)?.appearancePrompt.orEmpty()
+        return if (appearance.isBlank()) prompt else "$prompt, $appearance"
     }
 
     private suspend fun insertMediaMessage(chatId: Long, text: String, attachment: Attachment) {

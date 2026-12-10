@@ -2,7 +2,11 @@ package app.kurgu.chat.ui.screens
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,9 +17,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.FileOpen
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -34,16 +42,21 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import app.kurgu.chat.creator.CharacterFactory
 import app.kurgu.chat.data.CharacterEntity
 import app.kurgu.chat.repo.CardRepository
 import app.kurgu.chat.repo.ChatRepository
+import coil.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -55,10 +68,12 @@ private const val MAX_CARD_BYTES = 20 * 1024 * 1024
 fun CardListScreen(
     cardRepository: CardRepository,
     chatRepository: ChatRepository,
+    characterFactory: CharacterFactory,
     onOpenSettings: () -> Unit,
+    onOpenCreator: () -> Unit,
     onOpenChat: (Long) -> Unit
 ) {
-    val viewModel: CardListViewModel = viewModel { CardListViewModel(cardRepository, chatRepository) }
+    val viewModel: CardListViewModel = viewModel { CardListViewModel(cardRepository, chatRepository, characterFactory) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val snackHost = remember { SnackbarHostState() }
@@ -97,6 +112,9 @@ fun CardListScreen(
             TopAppBar(
                 title = { Text("Kurgu Karakterleri") },
                 actions = {
+                    IconButton(onClick = { importer.launch(arrayOf("application/json", "image/png", "*/*")) }) {
+                        Icon(Icons.Default.FileOpen, contentDescription = "Kart dosyası içe aktar")
+                    }
                     IconButton(onClick = onOpenSettings) {
                         Icon(Icons.Default.Settings, contentDescription = "Ayarlar")
                     }
@@ -104,9 +122,11 @@ fun CardListScreen(
             )
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = { importer.launch(arrayOf("application/json", "image/png", "*/*")) }) {
-                Icon(Icons.Default.Add, contentDescription = "Kart içe aktar")
-            }
+            ExtendedFloatingActionButton(
+                onClick = onOpenCreator,
+                icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                text = { Text("Karakter oluştur") }
+            )
         },
         snackbarHost = { SnackbarHost(snackHost) }
     ) { padding ->
@@ -119,7 +139,8 @@ fun CardListScreen(
                 verticalArrangement = Arrangement.Center
             ) {
                 Text("Henüz karakter yok.")
-                Text("Sağ alttaki + ile SillyTavern kartı (JSON veya PNG) içe aktarın.")
+                Text("Sağ alttaki \"Karakter oluştur\" ile hazır ya da kendi seçtiğin bir karakter oluştur.")
+                Text("Ya da üstteki dosya simgesiyle SillyTavern kartı (JSON/PNG) içe aktar.")
             }
         } else {
             LazyColumn(
@@ -135,7 +156,9 @@ fun CardListScreen(
                             .fillMaxWidth()
                             .clickable { viewModel.openChat(card.id, newChat = false, onOpened = onOpenChat) }
                     ) {
-                        Column(modifier = Modifier.padding(14.dp)) {
+                        Row(modifier = Modifier.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Avatar(card, busy = state.portraitBusyId == card.id)
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(card.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             if (card.description.isNotBlank()) {
                                 Text(
@@ -145,7 +168,7 @@ fun CardListScreen(
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
                                 TextButton(onClick = { viewModel.openChat(card.id, newChat = false, onOpened = onOpenChat) }) {
                                     Text("Devam et")
                                 }
@@ -156,6 +179,13 @@ fun CardListScreen(
                                     Text("Sil", color = MaterialTheme.colorScheme.error)
                                 }
                             }
+                            TextButton(
+                                onClick = { viewModel.generatePortrait(card.id) },
+                                enabled = state.portraitBusyId == null
+                            ) {
+                                Text(if (card.avatarPath.isBlank()) "Portre üret" else "Portreyi yenile")
+                            }
+                        }
                         }
                     }
                 }
@@ -176,5 +206,27 @@ fun CardListScreen(
             },
             dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("Vazgeç") } }
         )
+    }
+}
+
+@Composable
+private fun Avatar(card: CharacterEntity, busy: Boolean) {
+    Box(
+        modifier = Modifier
+            .size(84.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant),
+        contentAlignment = Alignment.Center
+    ) {
+        when {
+            busy -> CircularProgressIndicator()
+            card.avatarPath.isNotBlank() -> AsyncImage(
+                model = java.io.File(card.avatarPath),
+                contentDescription = "${card.name} portresi",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(84.dp)
+            )
+            else -> Icon(Icons.Default.Person, contentDescription = null)
+        }
     }
 }

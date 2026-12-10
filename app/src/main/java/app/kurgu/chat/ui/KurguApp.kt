@@ -22,6 +22,7 @@ import androidx.navigation.navArgument
 import app.kurgu.chat.AppContainer
 import app.kurgu.chat.ui.screens.AgeGateScreen
 import app.kurgu.chat.ui.screens.CardListScreen
+import app.kurgu.chat.ui.screens.CharacterCreatorScreen
 import app.kurgu.chat.ui.screens.ChatScreen
 import app.kurgu.chat.ui.screens.SettingsScreen
 import java.net.URLEncoder
@@ -49,7 +50,9 @@ fun KurguApp(container: AppContainer) {
                 CardListScreen(
                     cardRepository = container.cardRepository,
                     chatRepository = container.chatRepository,
+                    characterFactory = container.characterFactory,
                     onOpenSettings = { navController.navigate("settings") },
+                    onOpenCreator = { navController.navigate("create") },
                     onOpenChat = { chatId -> navController.navigate("chat/$chatId") }
                 )
             }
@@ -63,6 +66,14 @@ fun KurguApp(container: AppContainer) {
                     chatId = chatId,
                     chatRepository = container.chatRepository,
                     onBack = { navController.popBackStack() }
+                )
+            }
+
+            composable("create") {
+                CharacterCreatorScreen(
+                    factory = container.characterFactory,
+                    onBack = { navController.popBackStack() },
+                    onCreated = { navController.popBackStack() }
                 )
             }
 

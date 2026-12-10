@@ -21,6 +21,9 @@ interface CharacterDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(character: CharacterEntity): Long
 
+    @Query("UPDATE characters SET avatarPath = :path WHERE id = :id")
+    suspend fun updateAvatar(id: Long, path: String)
+
     @Query("DELETE FROM characters WHERE id = :id")
     suspend fun deleteById(id: Long)
 }
