@@ -36,6 +36,8 @@ import app.kurgu.chat.data.ImageBackendType
 import app.kurgu.chat.data.ProviderConfig
 import app.kurgu.chat.data.WorkflowMode
 import app.kurgu.chat.network.ConnectionTester
+import app.kurgu.chat.network.HordeClient
+import app.kurgu.chat.network.isHordeUrl
 import app.kurgu.chat.network.normalizeServerUrlOrNull
 import app.kurgu.chat.repo.SettingsRepository
 import app.kurgu.chat.workflow.WorkflowKind
@@ -69,6 +71,9 @@ fun SettingsScreen(
     var imageModel by remember { mutableStateOf(current.imageModel) }
     var imageModels by remember { mutableStateOf<List<String>>(emptyList()) }
     var quickKey by remember { mutableStateOf("") }
+    var hordeKey by remember { mutableStateOf("") }
+    var hordeResult by remember { mutableStateOf<String?>(null) }
+    val hordeClient = remember { HordeClient() }
     var quickResult by remember { mutableStateOf<String?>(null) }
     var backendType by remember { mutableStateOf(current.imageBackendType) }
     var defaultNegativePrompt by remember { mutableStateOf(current.defaultNegativePrompt) }
@@ -133,7 +138,40 @@ fun SettingsScreen(
         ) {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Hızlı kurulum: Venice.ai (bilgisayar gerekmez)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("Ücretsiz kurulum: AI Horde (ödeme yok)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(
+                        "Gönüllülerin çalıştırdığı ücretsiz ağ. Anahtarsız da çalışır ama yanıtlar sıraya girer (birkaç saniye ile birkaç dakika). " +
+                            "aihorde.net/register adresinden ücretsiz anahtar alırsan sıran öne geçer.",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    OutlinedTextField(
+                        value = hordeKey,
+                        onValueChange = { hordeKey = it.trim() },
+                        label = { Text("AI Horde anahtarı (isteğe bağlı)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Button(onClick = {
+                        llmBaseUrl = CloudProviders.HORDE_BASE_URL
+                        llmApiKey = hordeKey
+                        llmModel = ""
+                        backendType = ImageBackendType.HORDE
+                        imageBaseUrl = CloudProviders.HORDE_BASE_URL
+                        imageApiKey = hordeKey
+                        imageModel = ""
+                        hordeResult = "Test ediliyor…"
+                        scope.launch {
+                            val r = hordeClient.testConnection(CloudProviders.HORDE_BASE_URL, hordeKey)
+                            hordeResult = r + if (r.startsWith("✓")) " Alanlar dolduruldu; en altta Kaydet'e bas." else ""
+                        }
+                    }) { Text("Ücretsiz kur ve test et") }
+                    hordeResult?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                }
+            }
+
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Hızlı kurulum: Venice.ai (ücretli, hızlı)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(
                         "Sohbet ve görseller bulutta üretilir. venice.ai'de hesap aç, Settings > API bölümünden bir API anahtarı oluştur ve buraya yapıştır.",
                         style = MaterialTheme.typography.bodyMedium
@@ -188,9 +226,14 @@ fun SettingsScreen(
             OutlinedButton(onClick = {
                 llmTestResult = "Test ediliyor…"
                 scope.launch {
-                    val r = ConnectionTester.testLlm(llmBaseUrl, llmApiKey.trim())
-                    llmTestResult = r.message
-                    llmModels = r.models
+                    if (isHordeUrl(llmBaseUrl)) {
+                        llmTestResult = hordeClient.testConnection(llmBaseUrl, llmApiKey)
+                        llmModels = emptyList()
+                    } else {
+                        val r = ConnectionTester.testLlm(llmBaseUrl, llmApiKey.trim())
+                        llmTestResult = r.message
+                        llmModels = r.models
+                    }
                 }
             }) { Text("LLM bağlantısını test et") }
             llmTestResult?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
@@ -202,6 +245,10 @@ fun SettingsScreen(
             }
 
             Text("Görsel/Video Arka Ucu", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                RadioButton(selected = backendType == ImageBackendType.HORDE, onClick = { backendType = ImageBackendType.HORDE })
+                Text("AI Horde (ücretsiz, sıralı)")
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 RadioButton(selected = backendType == ImageBackendType.VENICE, onClick = { backendType = ImageBackendType.VENICE })
                 Text("Venice.ai (bulut, bilgisayar gerekmez)")
@@ -215,7 +262,26 @@ fun SettingsScreen(
                 Text("ComfyUI")
             }
 
-            if (backendType == ImageBackendType.VENICE) {
+            if (backendType == ImageBackendType.HORDE) {
+                OutlinedTextField(
+                    value = imageApiKey,
+                    onValueChange = { imageApiKey = it.trim() },
+                    label = { Text("AI Horde anahtarı (boşsa anonim)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = imageModel,
+                    onValueChange = { imageModel = it.trim() },
+                    label = { Text("Görsel modeli (boş = herhangi biri, önerilir)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedButton(onClick = {
+                    imageTestResult = "Test ediliyor…"
+                    scope.launch { imageTestResult = hordeClient.testConnection(imageBaseUrl, imageApiKey) }
+                }) { Text("AI Horde'u test et") }
+            } else if (backendType == ImageBackendType.VENICE) {
                 OutlinedTextField(
                     value = imageApiKey,
                     onValueChange = { imageApiKey = it.trim() },
@@ -337,6 +403,7 @@ fun SettingsScreen(
                     val llmUrl = if (llmBaseUrl.isBlank()) "" else normalizeServerUrlOrNull(llmBaseUrl)
                     val imgUrl = when {
                         backendType == ImageBackendType.VENICE && imageBaseUrl.isBlank() -> CloudProviders.VENICE_BASE_URL
+                        backendType == ImageBackendType.HORDE && imageBaseUrl.isBlank() -> CloudProviders.HORDE_BASE_URL
                         imageBaseUrl.isBlank() -> ""
                         else -> normalizeServerUrlOrNull(imageBaseUrl)
                     }

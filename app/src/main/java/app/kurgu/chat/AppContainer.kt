@@ -17,7 +17,8 @@ class AppContainer(context: Context) {
     val settingsRepository = SettingsRepository(appContext)
     val workflowRepository = WorkflowRepository(appContext)
     val openAiClient = OpenAiCompatClient()
-    val generationClient = GenerationClient(workflowRepository)
+    val hordeClient = app.kurgu.chat.network.HordeClient()
+    val generationClient = GenerationClient(workflowRepository, hordeClient)
     val cardRepository = CardRepository(database.characterDao())
     val chatRepository = ChatRepository(
         chatDao = database.chatDao(),
@@ -25,6 +26,7 @@ class AppContainer(context: Context) {
         characterDao = database.characterDao(),
         settingsRepository = settingsRepository,
         openAiClient = openAiClient,
+        hordeClient = hordeClient,
         generationClient = generationClient,
         appContext = appContext
     )
@@ -33,6 +35,7 @@ class AppContainer(context: Context) {
         characterDao = database.characterDao(),
         settingsRepository = settingsRepository,
         openAiClient = openAiClient,
+        hordeClient = hordeClient,
         generationClient = generationClient
     )
 }

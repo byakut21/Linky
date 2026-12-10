@@ -27,7 +27,8 @@ import java.util.concurrent.TimeUnit
 import kotlin.coroutines.coroutineContext
 
 class GenerationClient(
-    private val workflowRepository: WorkflowRepository
+    private val workflowRepository: WorkflowRepository,
+    private val hordeClient: HordeClient
 ) {
     // A1111 /txt2img isteği görsel bitene kadar yanıt vermez; varsayılan 10 sn okuma süresi yetmez.
     private val client = OkHttpClient.Builder()
@@ -47,6 +48,18 @@ class GenerationClient(
             ImageBackendType.A1111 -> generateImageA1111(config, prompt, negativePrompt, mediaStorage, onStatus)
             ImageBackendType.COMFYUI -> generateImageComfy(config, prompt, negativePrompt, mediaStorage, onStatus)
             ImageBackendType.VENICE -> generateImageVenice(config, prompt, negativePrompt, mediaStorage, onStatus)
+            ImageBackendType.HORDE -> {
+                val bytes = hordeClient.generateImage(
+                    baseUrl = config.imageBaseUrl,
+                    apiKey = config.imageApiKey,
+                    model = config.imageModel,
+                    prompt = prompt,
+                    negativePrompt = negativePrompt,
+                    onStatus = onStatus
+                )
+                onStatus("Görsel tamamlandı")
+                mediaStorage.saveImage(bytes, extension = "webp")
+            }
         }
     }
 
@@ -57,7 +70,7 @@ class GenerationClient(
         mediaStorage: MediaStorage,
         onStatus: suspend (String) -> Unit
     ): String = withContext(Dispatchers.IO) {
-        if (config.imageBackendType == ImageBackendType.VENICE) {
+        if (config.imageBackendType == ImageBackendType.VENICE || config.imageBackendType == ImageBackendType.HORDE) {
             throw IllegalStateException("Video üretimi şimdilik yalnızca ComfyUI ile destekleniyor. Bulut video desteği sonraki sürümde.")
         }
         normalizeBaseUrl(config.imageBaseUrl)

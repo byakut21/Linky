@@ -11,7 +11,9 @@ import app.kurgu.chat.db.CharacterDao
 import app.kurgu.chat.db.ChatDao
 import app.kurgu.chat.db.MessageDao
 import app.kurgu.chat.network.GenerationClient
+import app.kurgu.chat.network.HordeClient
 import app.kurgu.chat.network.OpenAiCompatClient
+import app.kurgu.chat.network.isHordeUrl
 import app.kurgu.chat.util.MediaStorage
 import app.kurgu.chat.util.PromptBuilder
 import app.kurgu.chat.util.SafetyGuard
@@ -29,6 +31,7 @@ class ChatRepository(
     private val characterDao: CharacterDao,
     private val settingsRepository: SettingsRepository,
     private val openAiClient: OpenAiCompatClient,
+    private val hordeClient: HordeClient,
     private val generationClient: GenerationClient,
     appContext: Context
 ) {
@@ -126,7 +129,8 @@ class ChatRepository(
             ?: throw IllegalArgumentException("Karakter bulunamadı")
 
         val settings = settingsRepository.loadProviderConfig()
-        if (settings.llmBaseUrl.isBlank() || settings.llmModel.isBlank()) {
+        val horde = isHordeUrl(settings.llmBaseUrl)
+        if (settings.llmBaseUrl.isBlank() || (settings.llmModel.isBlank() && !horde)) {
             throw IllegalStateException("LLM ayarları eksik. Ayarlar ekranından base URL ve model adı girin.")
         }
 
@@ -151,7 +155,18 @@ class ChatRepository(
         val full = StringBuilder()
         var lastWrite = 0L
         try {
-            openAiClient.streamChat(
+            if (horde) {
+                // Horde akış desteklemez: sıra bilgisini geçici olarak mesajda göster, sonuç gelince değiştir.
+                val reply = hordeClient.generateText(
+                    baseUrl = settings.llmBaseUrl,
+                    apiKey = settings.llmApiKey,
+                    model = settings.llmModel,
+                    messages = prepared,
+                    charName = character.name,
+                    userName = USER_NAME
+                ) { status -> messageDao.updateContent(assistantMessageId, "⏳ $status") }
+                full.append(reply)
+            } else openAiClient.streamChat(
                 baseUrl = settings.llmBaseUrl,
                 apiKey = settings.llmApiKey,
                 model = settings.llmModel,

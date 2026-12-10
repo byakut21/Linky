@@ -25,7 +25,7 @@ data class UiMessage(
     val isStreaming: Boolean = false
 )
 
-enum class ImageBackendType { A1111, COMFYUI, VENICE }
+enum class ImageBackendType { A1111, COMFYUI, VENICE, HORDE }
 
 /** Bilinen bulut sağlayıcıları (OpenAI uyumlu). */
 object CloudProviders {
@@ -33,6 +33,9 @@ object CloudProviders {
     const val VENICE_DEFAULT_CHAT_MODEL = "venice-uncensored"
     const val VENICE_DEFAULT_IMAGE_MODEL = "lustify-sdxl"
     const val OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
+    /** AI Horde: ücretsiz, gönüllü ağ. Anahtarsız (anonim) da çalışır. */
+    const val HORDE_BASE_URL = "https://aihorde.net/api/v2"
+    const val HORDE_ANON_KEY = "0000000000"
 }
 
 enum class WorkflowMode { TEMPLATE, CUSTOM_JSON }

@@ -5,7 +5,9 @@ import app.kurgu.chat.data.CharacterEntity
 import app.kurgu.chat.data.ImageBackendType
 import app.kurgu.chat.db.CharacterDao
 import app.kurgu.chat.network.GenerationClient
+import app.kurgu.chat.network.HordeClient
 import app.kurgu.chat.network.OpenAiCompatClient
+import app.kurgu.chat.network.isHordeUrl
 import app.kurgu.chat.network.requireServerUrl
 import app.kurgu.chat.repo.SettingsRepository
 import app.kurgu.chat.util.MediaStorage
@@ -25,6 +27,7 @@ class CharacterFactory(
     private val characterDao: CharacterDao,
     private val settingsRepository: SettingsRepository,
     private val openAiClient: OpenAiCompatClient,
+    private val hordeClient: HordeClient,
     private val generationClient: GenerationClient
 ) {
     private val mediaStorage = MediaStorage(appContext)
@@ -94,7 +97,7 @@ class CharacterFactory(
         val character = characterDao.getById(characterId) ?: throw IllegalArgumentException("Karakter bulunamadı")
         val config = settingsRepository.loadProviderConfig()
         // Adres boş veya hatalıysa ağ isteğine gitmeden anlaşılır bir hata ver.
-        if (config.imageBackendType != ImageBackendType.VENICE) {
+        if (config.imageBackendType == ImageBackendType.A1111 || config.imageBackendType == ImageBackendType.COMFYUI) {
             requireServerUrl(config.imageBaseUrl, "Görsel sunucu (A1111/ComfyUI)", "http://192.168.1.20:7860")
         }
         val prompt = if (spec != null) {
@@ -149,7 +152,10 @@ class CharacterFactory(
     /** LLM'den JSON biçiminde karakter metinleri ister. Hata olursa çağıran taraf şablona döner. */
     private suspend fun llmTexts(spec: CharacterSpec): Texts? {
         val config = settingsRepository.loadProviderConfig()
-        if (config.llmBaseUrl.isBlank() || config.llmModel.isBlank()) return null
+        val horde = isHordeUrl(config.llmBaseUrl)
+        if (config.llmBaseUrl.isBlank() || (config.llmModel.isBlank() && !horde)) return null
+        // Ücretsiz Horde sırası dakikalar sürebilir; karakter oluşturmayı bekletmemek için şablon kullan.
+        if (horde) return null
         val base = templateTexts(spec)
         val request = """
             Aşağıdaki bilgilerle bir rol yapma karakteri yaz. Karakter ${spec.safeAge} yaşında, kurgusal bir YETİŞKİNDİR.
@@ -161,14 +167,21 @@ class CharacterFactory(
             {"description": "...", "personality": "...", "scenario": "...", "first_mes": "..."}
             Tüm metinler Türkçe olsun. Kullanıcıya {{user}} diye hitap et. first_mes karakterin ilk mesajıdır.
         """.trimIndent()
-        val raw = openAiClient.streamChat(
+        val sys = "Sen yetişkinlere yönelik kurgusal karakterler yazan bir yardımcısın. Tüm karakterler 18 yaşından büyüktür."
+        val raw = if (horde) {
+            hordeClient.generateText(
+                baseUrl = config.llmBaseUrl,
+                apiKey = config.llmApiKey,
+                model = config.llmModel,
+                messages = listOf("system" to sys, "user" to request),
+                charName = "Yardımcı",
+                userName = "Kullanıcı"
+            ) { }
+        } else openAiClient.streamChat(
             baseUrl = config.llmBaseUrl,
             apiKey = config.llmApiKey,
             model = config.llmModel,
-            messages = listOf(
-                "system" to "Sen yetişkinlere yönelik kurgusal karakterler yazan bir yardımcısın. Tüm karakterler 18 yaşından büyüktür.",
-                "user" to request
-            ),
+            messages = listOf("system" to sys, "user" to request),
             temperature = 0.8
         ) { }
         val jsonText = raw.substringAfter('{', "").substringBeforeLast('}', "")
