@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.kurgu.chat.creator.CharacterFactory
 import app.kurgu.chat.data.CharacterEntity
+import app.kurgu.chat.network.ServerUrlException
 import app.kurgu.chat.repo.CardRepository
 import app.kurgu.chat.repo.ChatRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,7 +17,9 @@ data class CardListState(
     val cards: List<CharacterEntity> = emptyList(),
     val message: String? = null,
     /** Portresi üretilmekte olan karakter kimliği. */
-    val portraitBusyId: Long? = null
+    val portraitBusyId: Long? = null,
+    /** Mesaj Ayarlar'a yönlendirme gerektiriyorsa true (ör. sunucu adresi eksik/hatalı). */
+    val messageNeedsSettings: Boolean = false
 )
 
 class CardListViewModel(
@@ -57,13 +60,20 @@ class CardListViewModel(
         viewModelScope.launch {
             runCatching { characterFactory.generatePortrait(id, spec = null) { } }
                 .onSuccess { _state.update { it.copy(message = "Portre üretildi") } }
-                .onFailure { e -> _state.update { it.copy(message = "Portre üretilemedi: ${e.message ?: "bilinmeyen hata"}") } }
+                .onFailure { e ->
+                    _state.update {
+                        it.copy(
+                            message = "Portre üretilemedi: ${e.message ?: "bilinmeyen hata"}",
+                            messageNeedsSettings = e is ServerUrlException
+                        )
+                    }
+                }
             _state.update { it.copy(portraitBusyId = null) }
         }
     }
 
     fun consumeMessage() {
-        _state.update { it.copy(message = null) }
+        _state.update { it.copy(message = null, messageNeedsSettings = false) }
     }
 
     fun openChat(characterId: Long, newChat: Boolean, onOpened: (Long) -> Unit) {

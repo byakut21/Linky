@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -31,6 +33,8 @@ import androidx.compose.ui.unit.dp
 import app.kurgu.chat.data.ImageBackendType
 import app.kurgu.chat.data.ProviderConfig
 import app.kurgu.chat.data.WorkflowMode
+import app.kurgu.chat.network.ConnectionTester
+import app.kurgu.chat.network.normalizeServerUrlOrNull
 import app.kurgu.chat.repo.SettingsRepository
 import app.kurgu.chat.workflow.WorkflowKind
 import app.kurgu.chat.workflow.WorkflowRepository
@@ -55,6 +59,10 @@ fun SettingsScreen(
     var llmApiKey by remember { mutableStateOf(current.llmApiKey) }
     var llmModel by remember { mutableStateOf(current.llmModel) }
     var imageBaseUrl by remember { mutableStateOf(current.imageBaseUrl) }
+    var llmTestResult by remember { mutableStateOf<String?>(null) }
+    var llmModels by remember { mutableStateOf<List<String>>(emptyList()) }
+    var imageTestResult by remember { mutableStateOf<String?>(null) }
+    var saveError by remember { mutableStateOf<String?>(null) }
     var backendType by remember { mutableStateOf(current.imageBackendType) }
     var defaultNegativePrompt by remember { mutableStateOf(current.defaultNegativePrompt) }
 
@@ -120,7 +128,9 @@ fun SettingsScreen(
             OutlinedTextField(
                 value = llmBaseUrl,
                 onValueChange = { llmBaseUrl = it },
-                label = { Text("Base URL (örn: http://192.168.1.10:1234)") },
+                label = { Text("LLM adresi (örn: http://192.168.1.10:1234)") },
+                supportingText = { Text("LM Studio: 1234, Ollama: 11434. Bilgisayarının yerel IP'sini yaz.") },
+                singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
             OutlinedTextField(
@@ -135,6 +145,21 @@ fun SettingsScreen(
                 label = { Text("API anahtarı (şifreli saklanır)") },
                 modifier = Modifier.fillMaxWidth()
             )
+            OutlinedButton(onClick = {
+                llmTestResult = "Test ediliyor…"
+                scope.launch {
+                    val r = ConnectionTester.testLlm(llmBaseUrl, llmApiKey.trim())
+                    llmTestResult = r.message
+                    llmModels = r.models
+                }
+            }) { Text("LLM bağlantısını test et") }
+            llmTestResult?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+            if (llmModels.isNotEmpty()) {
+                Text("Model seçmek için dokun:", style = MaterialTheme.typography.labelLarge)
+                llmModels.take(12).forEach { m ->
+                    TextButton(onClick = { llmModel = m }) { Text(if (m == llmModel) "✓ $m" else m) }
+                }
+            }
 
             Text("Görsel/Video Arka Ucu", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -149,9 +174,26 @@ fun SettingsScreen(
             OutlinedTextField(
                 value = imageBaseUrl,
                 onValueChange = { imageBaseUrl = it },
-                label = { Text("Görsel/Video base URL (örn: http://192.168.1.20:8188)") },
+                label = {
+                    Text(
+                        if (backendType == ImageBackendType.A1111) "A1111/Forge adresi (örn: http://192.168.1.20:7860)"
+                        else "ComfyUI adresi (örn: http://192.168.1.20:8188)"
+                    )
+                },
+                supportingText = {
+                    Text(
+                        if (backendType == ImageBackendType.A1111) "A1111/Forge'u --listen --api parametreleriyle başlat."
+                        else "ComfyUI'yi --listen 0.0.0.0 parametresiyle başlat."
+                    )
+                },
+                singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
+            OutlinedButton(onClick = {
+                imageTestResult = "Test ediliyor…"
+                scope.launch { imageTestResult = ConnectionTester.testImage(backendType, imageBaseUrl) }
+            }) { Text("Görsel sunucuyu test et") }
+            imageTestResult?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
 
             OutlinedTextField(
                 value = defaultNegativePrompt,
@@ -213,16 +255,28 @@ fun SettingsScreen(
                 style = MaterialTheme.typography.bodyMedium
             )
 
+            saveError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = {
+                    // Adresleri düzelt (http:// eksikse ekle); geçersizse kaydetme.
+                    val llmUrl = if (llmBaseUrl.isBlank()) "" else normalizeServerUrlOrNull(llmBaseUrl)
+                    val imgUrl = if (imageBaseUrl.isBlank()) "" else normalizeServerUrlOrNull(imageBaseUrl)
+                    saveError = when {
+                        llmUrl == null -> "LLM adresi geçersiz. Örnek: http://192.168.1.10:1234"
+                        imgUrl == null -> "Görsel sunucu adresi geçersiz. Örnek: http://192.168.1.20:7860"
+                        else -> null
+                    }
+                    if (llmUrl == null || imgUrl == null) return@Button
+                    llmBaseUrl = llmUrl
+                    imageBaseUrl = imgUrl
                     scope.launch {
                         settingsRepository.saveProviderConfig(
                             ProviderConfig(
-                                llmBaseUrl = llmBaseUrl.trim(),
+                                llmBaseUrl = llmUrl,
                                 llmApiKey = llmApiKey.trim(),
                                 llmModel = llmModel.trim(),
                                 imageBackendType = backendType,
-                                imageBaseUrl = imageBaseUrl.trim(),
+                                imageBaseUrl = imgUrl,
                                 comfyImageWorkflowJson = comfyImageWorkflowJson,
                                 comfyVideoWorkflowJson = comfyVideoWorkflowJson,
                                 comfyImageWorkflowMode = imageMode,

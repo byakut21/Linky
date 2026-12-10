@@ -63,6 +63,7 @@ import kotlin.math.roundToInt
 fun CharacterCreatorScreen(
     factory: CharacterFactory,
     onBack: () -> Unit,
+    onOpenSettings: () -> Unit,
     onCreated: (Long) -> Unit
 ) {
     val viewModel: CharacterCreatorViewModel = viewModel { CharacterCreatorViewModel(factory) }
@@ -159,7 +160,10 @@ fun CharacterCreatorScreen(
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 TextButton(onClick = viewModel::cancel) { Text("İptal") }
             }
-            state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            state.error?.let {
+                Text(it, color = MaterialTheme.colorScheme.error)
+                if (it.contains("adres")) TextButton(onClick = onOpenSettings) { Text("Ayarlar'a git") }
+            }
 
             val created = state.createdId
             if (created != null && state.error != null) {

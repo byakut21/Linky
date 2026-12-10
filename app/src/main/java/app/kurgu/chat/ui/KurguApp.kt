@@ -73,6 +73,7 @@ fun KurguApp(container: AppContainer) {
                 CharacterCreatorScreen(
                     factory = container.characterFactory,
                     onBack = { navController.popBackStack() },
+                    onOpenSettings = { navController.navigate("settings") },
                     onCreated = { navController.popBackStack() }
                 )
             }

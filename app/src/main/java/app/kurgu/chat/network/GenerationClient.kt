@@ -55,7 +55,7 @@ class GenerationClient(
         mediaStorage: MediaStorage,
         onStatus: suspend (String) -> Unit
     ): String = withContext(Dispatchers.IO) {
-        require(config.imageBaseUrl.isNotBlank()) { "ComfyUI URL boş olamaz" }
+        normalizeBaseUrl(config.imageBaseUrl)
         onStatus("Video işi gönderiliyor")
 
         val workflowPatched = workflowRepository.buildVideoWorkflow(
@@ -91,7 +91,7 @@ class GenerationClient(
         mediaStorage: MediaStorage,
         onStatus: suspend (String) -> Unit
     ): String {
-        require(config.imageBaseUrl.isNotBlank()) { "A1111/Forge URL boş olamaz" }
+        normalizeBaseUrl(config.imageBaseUrl)
         onStatus("Görsel isteği gönderiliyor")
         val payload = buildJsonObject {
             put("prompt", JsonPrimitive(prompt))
@@ -134,7 +134,7 @@ class GenerationClient(
         mediaStorage: MediaStorage,
         onStatus: suspend (String) -> Unit
     ): String {
-        require(config.imageBaseUrl.isNotBlank()) { "ComfyUI URL boş olamaz" }
+        normalizeBaseUrl(config.imageBaseUrl)
         onStatus("ComfyUI işi gönderiliyor")
 
         val workflowPatched = workflowRepository.buildImageWorkflow(

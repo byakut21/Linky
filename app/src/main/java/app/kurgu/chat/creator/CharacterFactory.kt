@@ -5,6 +5,7 @@ import app.kurgu.chat.data.CharacterEntity
 import app.kurgu.chat.db.CharacterDao
 import app.kurgu.chat.network.GenerationClient
 import app.kurgu.chat.network.OpenAiCompatClient
+import app.kurgu.chat.network.requireServerUrl
 import app.kurgu.chat.repo.SettingsRepository
 import app.kurgu.chat.util.MediaStorage
 import app.kurgu.chat.util.SafetyGuard
@@ -91,9 +92,8 @@ class CharacterFactory(
     suspend fun generatePortrait(characterId: Long, spec: CharacterSpec?, onStatus: suspend (String) -> Unit): String {
         val character = characterDao.getById(characterId) ?: throw IllegalArgumentException("Karakter bulunamadı")
         val config = settingsRepository.loadProviderConfig()
-        if (config.imageBaseUrl.isBlank()) {
-            throw IllegalStateException("Portre için Ayarlar'dan görsel sunucu adresini (A1111 veya ComfyUI) girin.")
-        }
+        // Adres boş veya hatalıysa ağ isteğine gitmeden anlaşılır bir hata ver.
+        requireServerUrl(config.imageBaseUrl, "Görsel sunucu (A1111/ComfyUI)", "http://192.168.1.20:7860")
         val prompt = if (spec != null) {
             portraitPrompt(spec, character.appearancePrompt.ifBlank { appearancePrompt(spec) })
         } else {
