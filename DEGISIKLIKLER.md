@@ -40,3 +40,10 @@
 - Portre, uygulamanın görsel altyapısıyla (A1111/ComfyUI) üretilir ve kart listesinde gösterilir; "Portre üret / yenile" düğmesi.
 - Sohbette üretilen görsel/videolara karakterin görünüm tarifi otomatik eklenir (görseller karaktere benzer).
 - Veritabanı v2: karakterlere `avatarPath` ve `appearancePrompt` alanları (mevcut veriler korunarak geçiş).
+
+# v0.4 – Bilgisayarsız çalışma (bulut)
+- Venice.ai desteği: sohbet (OpenAI uyumlu) ve görsel üretimi (`/image/generate`, safe_mode kapalı) tek API anahtarıyla.
+- Ayarlar'da "Hızlı kurulum: Venice.ai" kartı: anahtarı yapıştır, tüm alanlar dolar ve bağlantı test edilir.
+- Görsel modeli listesi Venice'ten çekilir, dokunarak seçilir (varsayılan `lustify-sdxl`).
+- Sunucu adresi doğrulama: `http://` otomatik eklenir, hatalı/boş adreste Türkçe uyarı ve "Ayarlar" düğmesi; bağlantı test düğmeleri.
+- Video üretimi şimdilik yalnızca ComfyUI ile.

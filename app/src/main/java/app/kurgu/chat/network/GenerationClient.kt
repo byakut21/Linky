@@ -1,5 +1,6 @@
 package app.kurgu.chat.network
 
+import app.kurgu.chat.data.CloudProviders
 import app.kurgu.chat.data.ImageBackendType
 import app.kurgu.chat.data.ProviderConfig
 import app.kurgu.chat.util.MediaStorage
@@ -45,6 +46,7 @@ class GenerationClient(
         when (config.imageBackendType) {
             ImageBackendType.A1111 -> generateImageA1111(config, prompt, negativePrompt, mediaStorage, onStatus)
             ImageBackendType.COMFYUI -> generateImageComfy(config, prompt, negativePrompt, mediaStorage, onStatus)
+            ImageBackendType.VENICE -> generateImageVenice(config, prompt, negativePrompt, mediaStorage, onStatus)
         }
     }
 
@@ -55,6 +57,9 @@ class GenerationClient(
         mediaStorage: MediaStorage,
         onStatus: suspend (String) -> Unit
     ): String = withContext(Dispatchers.IO) {
+        if (config.imageBackendType == ImageBackendType.VENICE) {
+            throw IllegalStateException("Video üretimi şimdilik yalnızca ComfyUI ile destekleniyor. Bulut video desteği sonraki sürümde.")
+        }
         normalizeBaseUrl(config.imageBaseUrl)
         onStatus("Video işi gönderiliyor")
 
@@ -125,6 +130,56 @@ class GenerationClient(
             ?: throw IllegalStateException("Base64 çözümlenemedi")
         onStatus("Görsel tamamlandı")
         return mediaStorage.saveImage(bytes)
+    }
+
+    /** Venice.ai bulut görsel üretimi (POST /image/generate). Telefon dışında sunucu gerektirmez. */
+    private suspend fun generateImageVenice(
+        config: ProviderConfig,
+        prompt: String,
+        negativePrompt: String,
+        mediaStorage: MediaStorage,
+        onStatus: suspend (String) -> Unit
+    ): String {
+        val apiKey = config.imageApiKey.ifBlank { config.llmApiKey }.trim()
+        if (apiKey.isBlank()) {
+            throw ServerUrlException("Venice API anahtarı girilmemiş. Ayarlar'dan Venice API anahtarını ekle.")
+        }
+        val base = normalizeBaseUrl(config.imageBaseUrl.ifBlank { CloudProviders.VENICE_BASE_URL })
+        onStatus("Bulutta görsel üretiliyor")
+        val payload = buildJsonObject {
+            put("model", JsonPrimitive(config.imageModel.ifBlank { CloudProviders.VENICE_DEFAULT_IMAGE_MODEL }))
+            put("prompt", JsonPrimitive(prompt.take(1500)))
+            put("negative_prompt", JsonPrimitive(negativePrompt.take(1500)))
+            put("width", JsonPrimitive(832))
+            put("height", JsonPrimitive(1216))
+            put("format", JsonPrimitive("png"))
+            put("safe_mode", JsonPrimitive(false))
+            put("hide_watermark", JsonPrimitive(true))
+            put("seed", JsonPrimitive(kotlin.random.Random.nextInt(1, 999_999_999)))
+        }
+        val req = Request.Builder()
+            .url("$base/image/generate")
+            .header("Authorization", "Bearer $apiKey")
+            .post(payload.toString().toRequestBody("application/json".toMediaType()))
+            .build()
+        val body = client.newCall(req).await().use { resp ->
+            val text = resp.body?.string().orEmpty()
+            when {
+                resp.code == 401 -> throw ServerUrlException("Venice API anahtarı geçersiz. Ayarlar'dan kontrol et.")
+                resp.code == 402 -> throw IllegalStateException("Venice hesabında yeterli bakiye yok.")
+                resp.code == 422 -> throw IllegalStateException("İstem içerik politikasına takıldı; farklı bir tarif dene.")
+                !resp.isSuccessful -> throw IllegalStateException("Venice görsel hatası: ${resp.code} ${text.take(300)}")
+            }
+            text
+        }
+        val b64 = json.parseToJsonElement(body).jsonObject["images"]?.jsonArray
+            ?.firstOrNull()?.jsonPrimitive?.content
+            ?: throw IllegalStateException("Venice görsel döndürmedi")
+        onStatus("Görsel kaydediliyor")
+        val clean = if (b64.startsWith("data:")) b64.substringAfter(',') else b64
+        val bytes = clean.decodeBase64()?.toByteArray() ?: throw IllegalStateException("Görsel çözümlenemedi")
+        onStatus("Görsel tamamlandı")
+        return mediaStorage.saveImage(bytes, extension = "png")
     }
 
     private suspend fun generateImageComfy(

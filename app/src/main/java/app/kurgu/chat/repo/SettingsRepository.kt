@@ -71,7 +71,9 @@ class SettingsRepository(context: Context) {
             defaultNegativePrompt = plainPrefs.getString(
                 KEY_DEFAULT_NEGATIVE_PROMPT,
                 DEFAULT_NEGATIVE_PROMPT
-            ) ?: DEFAULT_NEGATIVE_PROMPT
+            ) ?: DEFAULT_NEGATIVE_PROMPT,
+            imageApiKey = encryptedPrefs.getString(KEY_IMAGE_API_KEY, "") ?: "",
+            imageModel = plainPrefs.getString(KEY_IMAGE_MODEL, "") ?: ""
         )
     }
 
@@ -90,10 +92,12 @@ class SettingsRepository(context: Context) {
             .putString(KEY_COMFY_IMAGE_TEMPLATE_OVERRIDES_JSON, config.comfyImageTemplateOverridesJson)
             .putString(KEY_COMFY_VIDEO_TEMPLATE_OVERRIDES_JSON, config.comfyVideoTemplateOverridesJson)
             .putString(KEY_DEFAULT_NEGATIVE_PROMPT, config.defaultNegativePrompt)
+            .putString(KEY_IMAGE_MODEL, config.imageModel)
             .apply()
 
         encryptedPrefs.edit()
             .putString(KEY_LLM_API_KEY, config.llmApiKey)
+            .putString(KEY_IMAGE_API_KEY, config.imageApiKey)
             .apply()
 
         providerFlow.value = config
@@ -102,6 +106,8 @@ class SettingsRepository(context: Context) {
     companion object {
         private const val SECURE_PREFS_NAME = "kurgu_secure_prefs"
         private const val KEY_AGE_VERIFIED = "age_verified"
+        private const val KEY_IMAGE_API_KEY = "image_api_key"
+        private const val KEY_IMAGE_MODEL = "image_model"
         private const val KEY_LLM_BASE_URL = "llm_base_url"
         private const val KEY_LLM_API_KEY = "llm_api_key"
         private const val KEY_LLM_MODEL = "llm_model"

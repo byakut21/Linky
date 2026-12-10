@@ -2,6 +2,7 @@ package app.kurgu.chat.creator
 
 import android.content.Context
 import app.kurgu.chat.data.CharacterEntity
+import app.kurgu.chat.data.ImageBackendType
 import app.kurgu.chat.db.CharacterDao
 import app.kurgu.chat.network.GenerationClient
 import app.kurgu.chat.network.OpenAiCompatClient
@@ -93,7 +94,9 @@ class CharacterFactory(
         val character = characterDao.getById(characterId) ?: throw IllegalArgumentException("Karakter bulunamadı")
         val config = settingsRepository.loadProviderConfig()
         // Adres boş veya hatalıysa ağ isteğine gitmeden anlaşılır bir hata ver.
-        requireServerUrl(config.imageBaseUrl, "Görsel sunucu (A1111/ComfyUI)", "http://192.168.1.20:7860")
+        if (config.imageBackendType != ImageBackendType.VENICE) {
+            requireServerUrl(config.imageBaseUrl, "Görsel sunucu (A1111/ComfyUI)", "http://192.168.1.20:7860")
+        }
         val prompt = if (spec != null) {
             portraitPrompt(spec, character.appearancePrompt.ifBlank { appearancePrompt(spec) })
         } else {

@@ -25,7 +25,15 @@ data class UiMessage(
     val isStreaming: Boolean = false
 )
 
-enum class ImageBackendType { A1111, COMFYUI }
+enum class ImageBackendType { A1111, COMFYUI, VENICE }
+
+/** Bilinen bulut sağlayıcıları (OpenAI uyumlu). */
+object CloudProviders {
+    const val VENICE_BASE_URL = "https://api.venice.ai/api/v1"
+    const val VENICE_DEFAULT_CHAT_MODEL = "venice-uncensored"
+    const val VENICE_DEFAULT_IMAGE_MODEL = "lustify-sdxl"
+    const val OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
+}
 
 enum class WorkflowMode { TEMPLATE, CUSTOM_JSON }
 
@@ -43,5 +51,9 @@ data class ProviderConfig(
     val comfyVideoTemplateId: String,
     val comfyImageTemplateOverridesJson: String,
     val comfyVideoTemplateOverridesJson: String,
-    val defaultNegativePrompt: String
+    val defaultNegativePrompt: String,
+    /** Bulut görsel servisi (Venice) API anahtarı; boşsa LLM anahtarı denenir. */
+    val imageApiKey: String = "",
+    /** Bulut görsel modeli (ör. lustify-sdxl). */
+    val imageModel: String = ""
 )

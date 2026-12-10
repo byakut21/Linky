@@ -1,5 +1,6 @@
 package app.kurgu.chat.network
 
+import app.kurgu.chat.data.CloudProviders
 import app.kurgu.chat.data.ImageBackendType
 import app.kurgu.chat.util.json
 import kotlinx.coroutines.Dispatchers
@@ -48,6 +49,33 @@ object ConnectionTester {
         }
     }
 
+    /** Venice: anahtarı doğrular ve görsel modellerini listeler. */
+    suspend fun testVenice(baseUrl: String, apiKey: String): LlmResult = withContext(Dispatchers.IO) {
+        if (apiKey.isBlank()) return@withContext LlmResult("Önce Venice API anahtarını gir.")
+        try {
+            val root = normalizeBaseUrl(baseUrl.ifBlank { CloudProviders.VENICE_BASE_URL })
+            val req = Request.Builder().url("$root/models?type=image").header("Authorization", "Bearer $apiKey").get().build()
+            client.newCall(req).await().use { resp ->
+                val body = resp.body?.string().orEmpty()
+                when {
+                    resp.code == 401 -> LlmResult("API anahtarı geçersiz.")
+                    !resp.isSuccessful -> LlmResult("Venice hata döndü: ${resp.code}")
+                    else -> {
+                        val models = runCatching {
+                            json.parseToJsonElement(body).jsonObject["data"]?.jsonArray
+                                ?.mapNotNull { it.jsonObject["id"]?.jsonPrimitive?.contentOrNull }
+                        }.getOrNull().orEmpty()
+                        LlmResult("✓ Venice bağlandı. ${models.size} görsel modeli bulundu.", models)
+                    }
+                }
+            }
+        } catch (e: ServerUrlException) {
+            LlmResult(e.message.orEmpty())
+        } catch (e: IOException) {
+            LlmResult(networkHint(e))
+        }
+    }
+
     suspend fun testImage(type: ImageBackendType, baseUrl: String): String = withContext(Dispatchers.IO) {
         try {
             val root = normalizeBaseUrl(baseUrl)
@@ -75,7 +103,7 @@ object ConnectionTester {
 
     private fun networkHint(e: IOException): String = when (e) {
         is ConnectException, is SocketTimeoutException ->
-            "Bağlanılamadı. Telefon ve bilgisayar aynı Wi-Fi'da mı? Sunucu --listen ile (ComfyUI: --listen 0.0.0.0) başlatıldı mı? Güvenlik duvarı portu engelliyor olabilir."
+            "Bağlanılamadı. İnternet bağlantını kontrol et. Yerel sunucu kullanıyorsan telefonla aynı Wi-Fi'da ve --listen ile başlatılmış olmalı."
         is UnknownHostException -> "Adres bulunamadı. Bilgisayarın yerel IP adresini kullan (örn. 192.168.1.20)."
         else -> "Bağlantı hatası: ${e.message}"
     }

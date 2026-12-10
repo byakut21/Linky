@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -30,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import app.kurgu.chat.data.CloudProviders
 import app.kurgu.chat.data.ImageBackendType
 import app.kurgu.chat.data.ProviderConfig
 import app.kurgu.chat.data.WorkflowMode
@@ -63,6 +65,11 @@ fun SettingsScreen(
     var llmModels by remember { mutableStateOf<List<String>>(emptyList()) }
     var imageTestResult by remember { mutableStateOf<String?>(null) }
     var saveError by remember { mutableStateOf<String?>(null) }
+    var imageApiKey by remember { mutableStateOf(current.imageApiKey) }
+    var imageModel by remember { mutableStateOf(current.imageModel) }
+    var imageModels by remember { mutableStateOf<List<String>>(emptyList()) }
+    var quickKey by remember { mutableStateOf("") }
+    var quickResult by remember { mutableStateOf<String?>(null) }
     var backendType by remember { mutableStateOf(current.imageBackendType) }
     var defaultNegativePrompt by remember { mutableStateOf(current.defaultNegativePrompt) }
 
@@ -124,12 +131,45 @@ fun SettingsScreen(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Hızlı kurulum: Venice.ai (bilgisayar gerekmez)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(
+                        "Sohbet ve görseller bulutta üretilir. venice.ai'de hesap aç, Settings > API bölümünden bir API anahtarı oluştur ve buraya yapıştır.",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    OutlinedTextField(
+                        value = quickKey,
+                        onValueChange = { quickKey = it.trim() },
+                        label = { Text("Venice API anahtarı") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Button(enabled = quickKey.isNotBlank(), onClick = {
+                        llmBaseUrl = CloudProviders.VENICE_BASE_URL
+                        llmApiKey = quickKey
+                        llmModel = CloudProviders.VENICE_DEFAULT_CHAT_MODEL
+                        backendType = ImageBackendType.VENICE
+                        imageBaseUrl = CloudProviders.VENICE_BASE_URL
+                        imageApiKey = quickKey
+                        if (imageModel.isBlank()) imageModel = CloudProviders.VENICE_DEFAULT_IMAGE_MODEL
+                        quickResult = "Test ediliyor…"
+                        scope.launch {
+                            val r = ConnectionTester.testVenice(CloudProviders.VENICE_BASE_URL, quickKey)
+                            imageModels = r.models
+                            quickResult = r.message + if (r.message.startsWith("✓")) " Alanlar dolduruldu; en altta Kaydet'e bas." else ""
+                        }
+                    }) { Text("Venice ile kur ve test et") }
+                    quickResult?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                }
+            }
+
             Text("LLM Uç Noktası", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             OutlinedTextField(
                 value = llmBaseUrl,
                 onValueChange = { llmBaseUrl = it },
-                label = { Text("LLM adresi (örn: http://192.168.1.10:1234)") },
-                supportingText = { Text("LM Studio: 1234, Ollama: 11434. Bilgisayarının yerel IP'sini yaz.") },
+                label = { Text("LLM adresi") },
+                supportingText = { Text("Bulut: ${CloudProviders.VENICE_BASE_URL} veya ${CloudProviders.OPENROUTER_BASE_URL}") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -163,6 +203,10 @@ fun SettingsScreen(
 
             Text("Görsel/Video Arka Ucu", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                RadioButton(selected = backendType == ImageBackendType.VENICE, onClick = { backendType = ImageBackendType.VENICE })
+                Text("Venice.ai (bulut, bilgisayar gerekmez)")
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 RadioButton(selected = backendType == ImageBackendType.A1111, onClick = { backendType = ImageBackendType.A1111 })
                 Text("AUTOMATIC1111 / Forge")
             }
@@ -171,28 +215,59 @@ fun SettingsScreen(
                 Text("ComfyUI")
             }
 
-            OutlinedTextField(
-                value = imageBaseUrl,
-                onValueChange = { imageBaseUrl = it },
-                label = {
-                    Text(
-                        if (backendType == ImageBackendType.A1111) "A1111/Forge adresi (örn: http://192.168.1.20:7860)"
-                        else "ComfyUI adresi (örn: http://192.168.1.20:8188)"
-                    )
-                },
-                supportingText = {
-                    Text(
-                        if (backendType == ImageBackendType.A1111) "A1111/Forge'u --listen --api parametreleriyle başlat."
-                        else "ComfyUI'yi --listen 0.0.0.0 parametresiyle başlat."
-                    )
-                },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-            OutlinedButton(onClick = {
-                imageTestResult = "Test ediliyor…"
-                scope.launch { imageTestResult = ConnectionTester.testImage(backendType, imageBaseUrl) }
-            }) { Text("Görsel sunucuyu test et") }
+            if (backendType == ImageBackendType.VENICE) {
+                OutlinedTextField(
+                    value = imageApiKey,
+                    onValueChange = { imageApiKey = it.trim() },
+                    label = { Text("Venice API anahtarı (boşsa LLM anahtarı kullanılır)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = imageModel,
+                    onValueChange = { imageModel = it.trim() },
+                    label = { Text("Görsel modeli (varsayılan: ${CloudProviders.VENICE_DEFAULT_IMAGE_MODEL})") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedButton(onClick = {
+                    imageTestResult = "Test ediliyor…"
+                    scope.launch {
+                        val r = ConnectionTester.testVenice(imageBaseUrl, imageApiKey.ifBlank { llmApiKey }.trim())
+                        imageTestResult = r.message
+                        imageModels = r.models
+                    }
+                }) { Text("Venice'i test et ve modelleri listele") }
+                if (imageModels.isNotEmpty()) {
+                    Text("Görsel modeli seçmek için dokun:", style = MaterialTheme.typography.labelLarge)
+                    imageModels.take(20).forEach { m ->
+                        TextButton(onClick = { imageModel = m }) { Text(if (m == imageModel) "✓ $m" else m) }
+                    }
+                }
+            } else {
+                OutlinedTextField(
+                    value = imageBaseUrl,
+                    onValueChange = { imageBaseUrl = it },
+                    label = {
+                        Text(
+                            if (backendType == ImageBackendType.A1111) "A1111/Forge adresi (örn: http://192.168.1.20:7860)"
+                            else "ComfyUI adresi (örn: http://192.168.1.20:8188)"
+                        )
+                    },
+                    supportingText = {
+                        Text(
+                            if (backendType == ImageBackendType.A1111) "A1111/Forge'u --listen --api parametreleriyle başlat."
+                            else "ComfyUI'yi --listen 0.0.0.0 parametresiyle başlat."
+                        )
+                    },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedButton(onClick = {
+                    imageTestResult = "Test ediliyor…"
+                    scope.launch { imageTestResult = ConnectionTester.testImage(backendType, imageBaseUrl) }
+                }) { Text("Görsel sunucuyu test et") }
+            }
             imageTestResult?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
 
             OutlinedTextField(
@@ -260,7 +335,11 @@ fun SettingsScreen(
                 Button(onClick = {
                     // Adresleri düzelt (http:// eksikse ekle); geçersizse kaydetme.
                     val llmUrl = if (llmBaseUrl.isBlank()) "" else normalizeServerUrlOrNull(llmBaseUrl)
-                    val imgUrl = if (imageBaseUrl.isBlank()) "" else normalizeServerUrlOrNull(imageBaseUrl)
+                    val imgUrl = when {
+                        backendType == ImageBackendType.VENICE && imageBaseUrl.isBlank() -> CloudProviders.VENICE_BASE_URL
+                        imageBaseUrl.isBlank() -> ""
+                        else -> normalizeServerUrlOrNull(imageBaseUrl)
+                    }
                     saveError = when {
                         llmUrl == null -> "LLM adresi geçersiz. Örnek: http://192.168.1.10:1234"
                         imgUrl == null -> "Görsel sunucu adresi geçersiz. Örnek: http://192.168.1.20:7860"
@@ -285,7 +364,9 @@ fun SettingsScreen(
                                 comfyVideoTemplateId = selectedVideoTemplateId,
                                 comfyImageTemplateOverridesJson = workflowRepository.encodeOverrideJson(imageOverrides),
                                 comfyVideoTemplateOverridesJson = workflowRepository.encodeOverrideJson(videoOverrides),
-                                defaultNegativePrompt = defaultNegativePrompt.trim().ifBlank { SettingsRepository.DEFAULT_NEGATIVE_PROMPT }
+                                defaultNegativePrompt = defaultNegativePrompt.trim().ifBlank { SettingsRepository.DEFAULT_NEGATIVE_PROMPT },
+                                imageApiKey = imageApiKey.trim(),
+                                imageModel = imageModel.trim()
                             )
                         )
                         onBack()

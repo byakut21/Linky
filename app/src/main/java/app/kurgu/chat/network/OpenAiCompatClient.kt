@@ -45,6 +45,12 @@ class OpenAiCompatClient {
                 }
             })
             put("temperature", JsonPrimitive(temperature))
+            if (baseUrl.contains("venice.ai")) {
+                // Venice'in kendi varsayılan sistem istemini kapat; karakter istemimiz geçerli olsun.
+                put("venice_parameters", buildJsonObject {
+                    put("include_venice_system_prompt", JsonPrimitive(false))
+                })
+            }
         }
 
         val requestBuilder = Request.Builder()
