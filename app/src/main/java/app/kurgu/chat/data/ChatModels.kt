@@ -30,7 +30,7 @@ enum class ImageBackendType { A1111, COMFYUI, VENICE, HORDE }
 /** Bilinen bulut sağlayıcıları (OpenAI uyumlu). */
 object CloudProviders {
     const val VENICE_BASE_URL = "https://api.venice.ai/api/v1"
-    const val VENICE_DEFAULT_CHAT_MODEL = "venice-uncensored"
+    const val VENICE_DEFAULT_CHAT_MODEL = "venice-uncensored-role-play"
     const val VENICE_DEFAULT_IMAGE_MODEL = "lustify-sdxl"
     const val OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
     /** AI Horde: ücretsiz, gönüllü ağ. Anahtarsız (anonim) da çalışır. */
