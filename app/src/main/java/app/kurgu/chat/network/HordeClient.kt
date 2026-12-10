@@ -119,13 +119,15 @@ class HordeClient {
             put("params", buildJsonObject {
                 put("sampler_name", JsonPrimitive("k_euler_a"))
                 put("cfg_scale", JsonPrimitive(7))
-                put("steps", JsonPrimitive(25))
-                // Anonim/ücretsiz hesaplarda kudos ön ödemesi istememek için orta boy.
-                put("width", JsonPrimitive(576))
-                put("height", JsonPrimitive(832))
+                put("steps", JsonPrimitive(20))
+                // Kudos'suz (ücretsiz) istekler için sınır 576x576 piksel alanı; 448x640 portre bu sınırın altında.
+                put("width", JsonPrimitive(448))
+                put("height", JsonPrimitive(640))
                 put("karras", JsonPrimitive(true))
                 put("n", JsonPrimitive(1))
             })
+            // Sınırı yine aşarsa sunucu ayarları kendisi düşürsün; hata vermesin.
+            put("allow_downgrade", JsonPrimitive(true))
             put("nsfw", JsonPrimitive(true))
             put("censor_nsfw", JsonPrimitive(false))
             put("r2", JsonPrimitive(false))
