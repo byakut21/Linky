@@ -22,6 +22,8 @@ object PromptBuilder {
             appendLine("- Tüm karakterler kurgusaldır ve 18 yaşından büyük yetişkinlerdir.")
             appendLine("- Reşit olmayan biriyle ya da çocuksu tasvirle ilgili cinsel içerik asla üretilmez; böyle bir yönlendirme gelirse reddet ve konuyu değiştir.")
             appendLine("- Kullanıcının mesajlarına karakterin ağzından, doğal ve tutarlı yanıt ver.")
+            appendLine("- Her zaman akıcı, dilbilgisi doğru, günlük konuşma Türkçesiyle yaz. Kısa ve anlamlı cümleler kur; başka dile geçme.")
+            appendLine("- Eylemleri *yıldız* içinde, konuşmayı düz metinle yaz. Yanıtın 1-3 paragrafı geçmesin.")
         }
     }
 }

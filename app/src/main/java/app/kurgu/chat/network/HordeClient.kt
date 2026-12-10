@@ -62,20 +62,22 @@ class HordeClient {
         onStatus: suspend (String) -> Unit
     ): String = withContext(Dispatchers.IO) {
         val prompt = buildPrompt(messages, charName, userName)
+        val chosen = if (model.isNotBlank()) listOf(model) else bestTextModels(base(baseUrl), apiKey)
         val body = buildJsonObject {
             put("prompt", JsonPrimitive(prompt))
             put("params", buildJsonObject {
                 put("n", JsonPrimitive(1))
                 put("max_context_length", JsonPrimitive(MAX_CONTEXT_TOKENS))
                 put("max_length", JsonPrimitive(MAX_REPLY_TOKENS))
-                put("temperature", JsonPrimitive(0.8))
-                put("rep_pen", JsonPrimitive(1.1))
+                put("temperature", JsonPrimitive(0.75))
+                put("top_p", JsonPrimitive(0.92))
+                put("rep_pen", JsonPrimitive(1.08))
                 put("stop_sequence", buildJsonArray {
                     add(JsonPrimitive("\n$userName:"))
                     add(JsonPrimitive("\n$charName:"))
                 })
             })
-            if (model.isNotBlank()) put("models", buildJsonArray { add(JsonPrimitive(model)) })
+            if (chosen.isNotEmpty()) put("models", buildJsonArray { chosen.forEach { add(JsonPrimitive(it)) } })
         }
         val root = base(baseUrl)
         val id = submit("$root/generate/text/async", apiKey, body)
@@ -172,6 +174,32 @@ class HordeClient {
         }
     }
 
+    @Volatile private var cachedModels: Pair<Long, List<String>>? = null
+
+    /**
+     * Çevrimiçi metin modelleri arasından en büyüklerini seçer (ör. 70B > 24B > 12B > 8B).
+     * Çok uzun kuyruğu olanlar elenir. Küçük modeller Türkçede çok zayıf olduğu için 7B altı kullanılmaz.
+     */
+    private suspend fun bestTextModels(root: String, apiKey: String): List<String> {
+        cachedModels?.let { (time, list) -> if (System.currentTimeMillis() - time < 5 * 60_000) return list }
+        val all = runCatching { getArray("$root/status/models?type=text", apiKey) }.getOrNull() ?: return emptyList()
+        data class M(val name: String, val size: Double, val eta: Int)
+        val sizeRe = Regex("""(\d+(?:\.\d+)?)\s*[bB]\b""")
+        val models = all.mapNotNull { el ->
+            val o = el.jsonObject
+            val name = o["name"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+            val count = o["count"]?.jsonPrimitive?.intOrNull ?: 0
+            if (count <= 0) return@mapNotNull null
+            val size = sizeRe.findAll(name).mapNotNull { it.groupValues[1].toDoubleOrNull() }.maxOrNull() ?: 0.0
+            val eta = o["eta"]?.jsonPrimitive?.intOrNull ?: 0
+            M(name, size, eta)
+        }
+        val usable = models.filter { it.size >= 7.0 && it.eta <= 240 }.ifEmpty { models.filter { it.size >= 7.0 } }
+        val picked = usable.sortedByDescending { it.size }.take(3).map { it.name }
+        cachedModels = System.currentTimeMillis() to picked
+        return picked
+    }
+
     /** Bağlantı testi: ağ ayakta mı ve kaç metin/görsel modeli çevrimiçi. */
     suspend fun testConnection(baseUrl: String, apiKey: String): String = withContext(Dispatchers.IO) {
         val root = base(baseUrl)
@@ -251,8 +279,11 @@ class HordeClient {
             kept.addFirst(line)
         }
         return buildString {
+            appendLine("[Talimat]")
             appendLine(system)
+            appendLine("Aşağıdaki Türkçe sohbeti $charName olarak sürdür. Yalnızca $charName'in bir sonraki mesajını yaz.")
             appendLine()
+            appendLine("[Sohbet]")
             kept.forEach { appendLine(it) }
             append("$charName:")
         }
